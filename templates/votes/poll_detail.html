@@ -14,6 +14,7 @@
       <div class="card-header">Голосование</div>
       <div class="card-body">
         <h3 class="card-title">{{ poll.question }}</h3>
+        <p class="text-muted">{{ poll.get_status_display }}</p>
         <hr />
         <p>{{  poll.description  }}</p>
         <h5>Варианты ответа и результаты:</h5>
@@ -29,6 +30,14 @@
         </ul>
 
         <a href="{% url 'votes:poll_list' %}" class="btn btn-outline-secondary">← Назад к списку</a>
+        <a href="{% url 'votes:poll_edit' poll.pk %}" class="btn btn-primary">Редактировать</a>
+        {% if poll.status == 'AC' %}
+          <form method="post" action="{% url 'votes:poll_finish' poll.pk %}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-danger">Завершить</button>
+          </form>
+        {% endif %}
+        <a href="{% url 'votes:poll_delete' poll.pk %}" class="btn btn-outline-danger">Удалить</a>
       </div>
     </div>
   {% else %}
