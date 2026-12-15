@@ -1,9 +1,5 @@
 {% extends 'base.html' %}
 
-{% block title %}
-  Список кандидатов для голосований
-{% endblock %}
-
 {% block content %}
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h1>Все кандидаты</h1>
@@ -19,7 +15,7 @@
 
   <!-- Список кандидатов -->
   <ul class="list-group">
-    {% for candidate in page_obj %}
+    {% for candidate in candidates %}
       <li class="list-group-item d-flex flex-column gap-2">
         <div class="d-flex justify-content-between align-items-center">
           <a href="{% url 'candidates:candidate_detail' candidate.id %}" class="text-decoration-none">

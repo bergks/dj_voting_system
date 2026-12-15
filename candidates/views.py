@@ -1,85 +1,81 @@
-from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
-from django.views.decorators.http import require_http_methods
+from django.urls import reverse, reverse_lazy
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
+from voting_system.utils import DataMixin
 from .forms import CandidateFilterForm, CandidateForm
 from .models import Candidate
 
 
-# Create your views here.
-def candidates_list(request):
-    filters = request.GET.copy()
-    if filters.get('category') == 'all':
-        filters['category'] = ''
-    form = CandidateFilterForm(filters or None)
-    candidates = Candidate.objects.order_by('title', 'id').prefetch_related('category')
+class CandidateListView(DataMixin, ListView):
+    model = Candidate
+    template_name = 'candidates/candidates_list.html'
+    context_object_name = 'candidates'
+    ordering = ('title', 'id')
+    title_page = 'Список кандидатов для голосований'
 
-    if form.is_valid():
-        search_query = form.cleaned_data['q']
-        category = form.cleaned_data['category']
-        year = form.cleaned_data['year']
-        if search_query:
-            candidates = candidates.filter(title__icontains=search_query)
-        if category:
-            candidates = candidates.filter(category=category)
-        if year is not None:
-            candidates = candidates.filter(year=year)
+    def get_queryset(self):
+        filters = self.request.GET.copy()
+        if filters.get('category') == 'all':
+            filters['category'] = ''
+        self.form = CandidateFilterForm(filters or None)
+        candidates = super().get_queryset().prefetch_related('category')
 
-    # Пагинация
-    paginator = Paginator(candidates, 5)
-    page_number = request.GET.get("page", 1)
-    page_obj = paginator.get_page(page_number)
+        if self.form.is_valid():
+            search_query = self.form.cleaned_data['q']
+            category = self.form.cleaned_data['category']
+            year = self.form.cleaned_data['year']
+            if search_query:
+                candidates = candidates.filter(title__icontains=search_query)
+            if category:
+                candidates = candidates.filter(category=category)
+            if year is not None:
+                candidates = candidates.filter(year=year)
 
-    return render(
-        request,
-        "candidates/candidates_list.html",
-        {
-            "page_obj": page_obj,  # объект страницы
-            "paginator": paginator,
-            "is_paginated": page_obj.has_other_pages(),
-            "form": form,
-        },
-    )
+        return candidates
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['form'] = self.form
+        return context
 
 
-def candidate_detail(request, candidate_id):
+class CandidateDetailView(DataMixin, DetailView):
+    model = Candidate
+    template_name = 'candidates/candidate_detail.html'
+    context_object_name = 'candidate'
+    pk_url_kwarg = 'candidate_id'
+    queryset = Candidate.objects.prefetch_related('category')
 
-    candidate = get_object_or_404(
-        Candidate.objects.prefetch_related('category'),
-        pk=candidate_id
-    )
-
-    return render(
-        request,
-        "candidates/candidate_detail.html",
-        {
-            "candidate": candidate,
-        },
-        status=200,
-    )
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        return self.get_mixin_context(context, title=self.object.title)
 
 
-def candidate_form(request, candidate_id=None):
-    candidate = None
-    if candidate_id is not None:
-        candidate = get_object_or_404(Candidate, pk=candidate_id)
+class CandidateCreateView(DataMixin, CreateView):
+    model = Candidate
+    form_class = CandidateForm
+    template_name = 'object_form.html'
+    title_page = 'Добавить кандидата'
+    extra_context = {'cancel_url': reverse_lazy('candidates:candidates_list')}
 
-    if request.method == 'POST':
-        form = CandidateForm(request.POST, request.FILES, instance=candidate)
-        if form.is_valid():
-            candidate = form.save()
-            return redirect('candidates:candidate_detail', candidate_id=candidate.pk)
-    else:
-        form = CandidateForm(instance=candidate)
+    def get_success_url(self):
+        return reverse('candidates:candidate_detail', args=[self.object.pk])
 
-    return render(request, 'object_form.html', {
-        'form': form,
-        'title': 'Редактировать кандидата' if candidate else 'Добавить кандидата',
-        'cancel_url': (
-            reverse('candidates:candidate_detail', args=[candidate.pk])
-            if candidate else reverse('candidates:candidates_list')
-        ),
-    })
+
+class CandidateUpdateView(DataMixin, UpdateView):
+    model = Candidate
+    form_class = CandidateForm
+    template_name = 'object_form.html'
+    pk_url_kwarg = 'candidate_id'
+    title_page = 'Редактировать кандидата'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['cancel_url'] = self.get_success_url()
+        return context
+
+    def get_success_url(self):
+        return reverse('candidates:candidate_detail', args=[self.object.pk])
 
 
 def candidate_delete(request, candidate_id):

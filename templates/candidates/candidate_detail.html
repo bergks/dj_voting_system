@@ -1,13 +1,5 @@
 {% extends 'base.html' %}
 
-{% block title %}
-  {% if candidate %}
-    {{ candidate.title }}
-  {% else %}
-    Кандидат не найден
-  {% endif %}
-{% endblock %}
-
 {% block content %}
   {% if candidate %}
     <div class="card mt-4">
