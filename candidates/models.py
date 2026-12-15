@@ -42,6 +42,11 @@ class Candidate(models.Model):
         null=False,
         verbose_name='Описание'
     )
+    poster = models.ImageField(
+        upload_to='posters/',
+        blank=True,
+        verbose_name='Постер'
+    )
 
     class Meta:
         verbose_name = 'Кандидат'

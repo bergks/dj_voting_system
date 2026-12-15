@@ -1,5 +1,5 @@
-# Сиситема голосования
-Django-проект системы голосования: пользователи создают голосования и отдают свои голоса за кандидатов, созданных админом.
+# Система голосования
+Django-проект для голосований о фильмах. Создавать, редактировать и удалять голосования и кандидатов, а также завершать голосования можно без входа.
 
 Учебный проект по дисциплине «Технологии разработки приложений на базе фреймворков».
 
@@ -8,64 +8,44 @@ Django-проект системы голосования: пользовате�
 - Django 5.2
 - SQLite
 - django-debug-toolbar 8.0.0 (dev)
-
-## Зависимости 
-requirements.txt:
-
-```
-asgiref==3.12.1
-Django==5.2
-django-debug-toolbar==8.0.0
-sqlparse==0.6.0
-typing_extensions==4.16.0
-tzdata==2026.5
-```
+- Pillow 12.3.0
 
 ## Структура проекта
 
 1. candidates - Кандидаты и категории - Category, Candidate
 2. user - Пользователи - User
-3. polls - Голосования и голоса - Poll, Vote
+3. votes - Голосования и голоса - Poll, Vote
 4. pages - Главная, 404 и общие страницы
 
 ## Установка и запуск
-```
-# 1. Клонировать репозиторий
-git clone https://github.com/bergks/dj_voting_system.git
-cd dj_voting_system
 
-# 2. Создать и активировать виртуальное окружение
+Из корня репозитория в PowerShell выполните команды.
+
+```powershell
 python -m venv venv
-source venv/bin/activate        # Linux/macOS
-# venv\Scripts\activate         # Windows
-
-# 3. Установить зависимости
-pip install -r requirements.txt
-
-# 4. Применить миграции
-python manage.py makemigrations
-python manage.py migrate
-
-# 5. Создать суперпользователя (для админки)
-python manage.py createsuperuser
-
-# 6. Запустить dev-сервер
-python manage.py runserver
-Проект будет доступен по адресу http://127.0.0.1:8000/, админка — http://127.0.0.1:8000/admin/.
+.\venv\Scripts\python.exe -m pip install -r requirements.txt
+.\venv\Scripts\python.exe voting_system\manage.py migrate
+.\venv\Scripts\python.exe voting_system\manage.py createsuperuser
+.\venv\Scripts\python.exe voting_system\manage.py runserver
 ```
 
 ## Основные страницы
+
 / — главная (топ-голосование по числу голосов)
 
-/polls/ — список голосований (поиск по вопросу, фильтр по статусу)
+/votes/ — список голосований (поиск по вопросу, фильтр по статусу, сортировка)
 
-/polls/<id>/ — карточка голосования с вариантами и количеством голосов
+/votes/<id>/ — карточка голосования с вариантами, результатами и кнопками управления
 
-/polls/statistics/ — статистика голосований
+/votes/<id>/delete/ — подтверждение удаления голосования и связанных голосов
 
-/candidates/ — список кандидатов (поиск, фильтр по категории)
+/votes/statistics/ — статистика голосований
 
-/candidates/<id>/ — карточка кандидата
+/candidates/ — список кандидатов (поиск, фильтры по категории и году)
+
+/candidates/<id> — карточка кандидата с постером, если он загружен
+
+/candidates/<id>/delete/ — подтверждение удаления кандидата, его вариантов в голосованиях и голосов за него
 
 /admin/ — админка Django
 

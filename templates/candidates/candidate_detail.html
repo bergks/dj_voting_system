@@ -14,6 +14,10 @@
       <div class="card-body">
         <h3 class="card-title">{{ candidate.title }} ({{ candidate.year }})</h3>
         <hr />
+        {% if candidate.poster %}
+          <img src="{{ candidate.poster.url }}" alt="Постер фильма {{ candidate.title }}"
+               class="img-fluid rounded mb-3" width="240" />
+        {% endif %}
 
         <h4>Описание</h4>
         <p>{{ candidate.description }}</p>
@@ -34,6 +38,8 @@
         </ul>
 
         <a href="{% url 'candidates:candidates_list' %}" class="btn btn-outline-secondary">← Назад к списку</a>
+        <a href="{% url 'candidates:candidate_edit' candidate.pk %}" class="btn btn-primary">Редактировать</a>
+        <a href="{% url 'candidates:candidate_delete' candidate.pk %}" class="btn btn-outline-danger">Удалить</a>
       </div>
     </div>
   {% else %}
