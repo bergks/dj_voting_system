@@ -30,8 +30,12 @@
         </ul>
 
         <a href="{% url 'candidates:candidates_list' %}" class="btn btn-outline-secondary">← Назад к списку</a>
-        <a href="{% url 'candidates:candidate_edit' candidate.pk %}" class="btn btn-primary">Редактировать</a>
-        <a href="{% url 'candidates:candidate_delete' candidate.pk %}" class="btn btn-outline-danger">Удалить</a>
+        {% if user.is_staff and perms.candidates.change_candidate %}
+          <a href="{% url 'candidates:candidate_edit' candidate.pk %}" class="btn btn-primary">Редактировать</a>
+        {% endif %}
+        {% if user.is_staff and perms.candidates.delete_candidate %}
+          <a href="{% url 'candidates:candidate_delete' candidate.pk %}" class="btn btn-outline-danger">Удалить</a>
+        {% endif %}
       </div>
     </div>
   {% else %}

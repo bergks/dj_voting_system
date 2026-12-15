@@ -14,6 +14,11 @@
     {%include 'includes/navigation.html'%}
 
     <main class="container flex-grow-1">
+        {% for message in messages %}
+            <div class="alert {% if message.tags == 'error' %}alert-danger{% else %}alert-success{% endif %}" role="alert">
+                {{ message }}
+            </div>
+        {% endfor %}
         {% block content %}
         {% endblock %}
     </main>

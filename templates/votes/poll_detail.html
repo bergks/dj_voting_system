@@ -7,29 +7,63 @@
       <div class="card-body">
         <h3 class="card-title">{{ poll.question }}</h3>
         <p class="text-muted">{{ poll.get_status_display }}</p>
+        <p>
+          Автор:
+          {% if is_author %}
+            {{ navigation_name }} (вы)
+          {% elif poll.author %}
+            {{ poll.author.first_name|default:poll.author.username }}
+          {% else %}
+            Не указан
+          {% endif %}
+        </p>
         <hr />
-        <p>{{  poll.description  }}</p>
+        <p>{{ poll.description|default_if_none:"" }}</p>
         <h5>Варианты ответа и результаты:</h5>
         <ul class="list-group mb-3">
           {% for item in choices_data %}
             <li class="list-group-item d-flex justify-content-between align-items-center">
-              {{ item.title }}
-              <span class="badge bg-primary rounded-pill">{{ item.votes_count }} голосов</span> <!-- Изменили count на votes_count -->
+              <a href="{% url 'candidates:candidate_detail' item.id %}">{{ item.title }}</a>
+              <span class="badge bg-primary rounded-pill">Голосов — {{ item.votes_count }}</span>
             </li>
           {% empty %}
             <li class="list-group-item">Нет вариантов ответа.</li>
           {% endfor %}
+          {% if removed_choices_votes %}
+            <li class="list-group-item d-flex justify-content-between align-items-center">
+              Фильмы, удалённые из каталога
+              <span class="badge bg-secondary rounded-pill">Голосов — {{ removed_choices_votes }}</span>
+            </li>
+          {% endif %}
         </ul>
 
-        <a href="{% url 'votes:poll_list' %}" class="btn btn-outline-secondary">← Назад к списку</a>
-        <a href="{% url 'votes:poll_edit' poll.pk %}" class="btn btn-primary">Редактировать</a>
-        {% if poll.status == 'AC' %}
-          <form method="post" action="{% url 'votes:poll_finish' poll.pk %}" class="d-inline">
-            {% csrf_token %}
-            <button type="submit" class="btn btn-outline-danger">Завершить</button>
-          </form>
+        {% if has_voted %}
+          <p>Вы уже проголосовали.</p>
+        {% elif poll.status == 'AC' and choices_data %}
+          {% if vote_form %}
+            <form method="post" action="{% url 'votes:poll_vote' poll.pk %}" class="mb-3">
+              {% csrf_token %}
+              {% include 'includes/form_fields.html' with form=vote_form field_columns='row-cols-1' %}
+              <button type="submit" class="btn btn-primary">Проголосовать</button>
+            </form>
+          {% else %}
+            <p><a href="{% url 'user:login' %}?next={{ request.path|urlencode }}">Войдите</a>, чтобы проголосовать.</p>
+          {% endif %}
         {% endif %}
-        <a href="{% url 'votes:poll_delete' poll.pk %}" class="btn btn-outline-danger">Удалить</a>
+
+        <a href="{% url 'votes:poll_list' %}" class="btn btn-outline-secondary">← Назад к списку</a>
+        {% if is_author %}
+          <a href="{% url 'votes:poll_edit' poll.pk %}" class="btn btn-primary">Редактировать описание</a>
+          {% if poll.status == 'AC' %}
+            <form method="post" action="{% url 'votes:poll_finish' poll.pk %}" class="d-inline">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline-danger">Завершить</button>
+            </form>
+          {% endif %}
+        {% endif %}
+        {% if is_author or can_moderate_polls %}
+          <a href="{% url 'votes:poll_delete' poll.pk %}" class="btn btn-outline-danger">Удалить</a>
+        {% endif %}
       </div>
     </div>
   {% else %}

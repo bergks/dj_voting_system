@@ -1,0 +1,19 @@
+<ul class="list-group">
+  {% for poll in polls %}
+    <li class="list-group-item d-flex flex-column gap-2">
+      <div class="d-flex justify-content-between align-items-center">
+        <a href="{% url 'votes:poll_detail' poll.id %}" class="text-decoration-none">
+          {{ poll.question }}
+        </a>
+        {% if poll.status == 'AC' %}
+          <span class="badge bg-success rounded-pill">Активно</span>
+        {% elif poll.status == 'FN' %}
+          <span class="badge bg-secondary rounded-pill">Завершено</span>
+        {% endif %}
+      </div>
+      <p class="mb-0 text-muted">{{ poll.description|default_if_none:""|truncatewords:10 }}</p>
+    </li>
+  {% empty %}
+    <li class="list-group-item">{{ empty_message }}</li>
+  {% endfor %}
+</ul>

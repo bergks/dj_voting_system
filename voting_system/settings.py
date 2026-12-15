@@ -27,10 +27,7 @@ SECRET_KEY = 'django-insecure-!akjxal#%@&z!m9t7x5x#dtds+x_dzipc#_6q^)o=*fd#z+t#e
 DEBUG = True
 
 ALLOWED_HOSTS = ['127.0.0.1']
-
-INTERNAL_IPS = [
-    '127.0.0.1',
-]
+INTERNAL_IPS = ['127.0.0.1']
 
 # Application definition
 
@@ -45,7 +42,6 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'debug_toolbar',
 ]
 
 MIDDLEWARE = [
@@ -56,8 +52,17 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'debug_toolbar.middleware.DebugToolbarMiddleware',
 ]
+
+if DEBUG:
+    INSTALLED_APPS += ['debug_toolbar']
+    MIDDLEWARE += ['debug_toolbar.middleware.DebugToolbarMiddleware']
+
+DEBUG_TOOLBAR_CONFIG = {
+    'SHOW_TOOLBAR_CALLBACK': 'voting_system.utils.show_debug_toolbar',
+    'SHOW_TEMPLATE_CONTEXT': False,
+    'RENDER_PANELS': True,
+}
 
 ROOT_URLCONF = 'voting_system.urls'
 
@@ -73,6 +78,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'user.context_processors.navigation_context',
             ],
         },
     },
@@ -88,12 +94,22 @@ DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': BASE_DIR / 'db.sqlite3',
+        'OPTIONS': {'transaction_mode': 'IMMEDIATE'},
     }
 }
 
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators
+
+AUTH_USER_MODEL = 'user.User'
+LOGIN_URL = 'user:login'
+LOGIN_REDIRECT_URL = 'pages:index'
+LOGOUT_REDIRECT_URL = 'pages:index'
+
+EMAIL_BACKEND = 'django.core.mail.backends.filebased.EmailBackend'
+EMAIL_FILE_PATH = BASE_DIR / 'sent_emails'
+DEFAULT_FROM_EMAIL = 'voting@example.com'
 
 AUTH_PASSWORD_VALIDATORS = [
     {
