@@ -1,9 +1,5 @@
 {% extends 'base.html' %}
 
-{% block title %}
-  Список голосований
-{% endblock %}
-
 {% block content %}
   <div class="d-flex justify-content-between align-items-center mb-3">
     <h1>Все голосования</h1>
@@ -19,7 +15,7 @@
 
   <!-- Список голосований -->
   <ul class="list-group">
-    {% for poll in page_obj %}
+    {% for poll in polls %}
       <li class="list-group-item d-flex flex-column gap-2">
         <div class="d-flex justify-content-between align-items-center">
           <a href="{% url 'votes:poll_detail' poll.id %}" class="text-decoration-none">

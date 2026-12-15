@@ -1,13 +1,5 @@
 {% extends 'base.html' %}
 
-{% block title %}
-  {% if poll %}
-    {{ poll.question }}
-  {% else %}
-    Голосование не найдено
-  {% endif %}
-{% endblock %}
-
 {% block content %}
   {% if poll %}
     <div class="card mt-4">

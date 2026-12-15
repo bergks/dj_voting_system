@@ -1,90 +1,86 @@
-from django.core.paginator import Paginator
-from django.db import transaction
 from django.db.models import Count, F, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
-from django.urls import reverse
-from django.views.decorators.http import require_POST, require_http_methods
+from django.urls import reverse, reverse_lazy
+from django.views.generic import CreateView, DetailView, ListView, UpdateView
+from voting_system.utils import DataMixin
 from .forms import STATUS_MAP, PollFilterForm, PollForm
 from .models import Vote, Poll
 
 
-def poll_list(request):
-    form = PollFilterForm(request.GET or None)
-    polls = Poll.objects.all()
-    sort = '-created_at'
+class PollListView(DataMixin, ListView):
+    model = Poll
+    template_name = 'votes/poll_list.html'
+    context_object_name = 'polls'
+    ordering = ('-created_at', 'id')
+    title_page = 'Список голосований'
 
-    if form.is_valid():
-        search_query = form.cleaned_data['q']
-        status_code = STATUS_MAP.get(form.cleaned_data['status'])
-        sort = form.cleaned_data['sort'] or sort
-        if search_query:
-            polls = polls.filter(question__icontains=search_query)
-        if status_code:
-            polls = polls.filter(status=status_code)
+    def get_queryset(self):
+        self.form = PollFilterForm(self.request.GET or None)
+        polls = super().get_queryset()
 
-    paginator = Paginator(polls.order_by(sort, 'id'), 5)
-    page_number = request.GET.get("page", 1)
-    page_obj = paginator.get_page(page_number)
+        if self.form.is_valid():
+            search_query = self.form.cleaned_data['q']
+            status_code = STATUS_MAP.get(self.form.cleaned_data['status'])
+            sort = self.form.cleaned_data['sort']
+            if search_query:
+                polls = polls.filter(question__icontains=search_query)
+            if status_code:
+                polls = polls.filter(status=status_code)
+            if sort:
+                polls = polls.order_by(sort, 'id')
 
-    return render(
-        request,
-        "votes/poll_list.html",
-        {
-            "page_obj": page_obj,
-            "paginator": paginator,
-            "is_paginated": page_obj.has_other_pages(),
-            "form": form,
-        },
-    )
+        return polls
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['form'] = self.form
+        return context
 
 
-def poll_detail(request, poll_id):
-    poll = get_object_or_404(
-        Poll,
-        pk=poll_id
-    )
+class PollDetailView(DataMixin, DetailView):
+    model = Poll
+    template_name = 'votes/poll_detail.html'
+    context_object_name = 'poll'
+    pk_url_kwarg = 'poll_id'
 
-    choices_data = poll.choices.annotate(
-        votes_count=Count('votes', filter=Q(votes__poll_id=poll.pk))
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        poll = self.object
+        choices_data = poll.choices.annotate(
+            votes_count=Count('votes', filter=Q(votes__poll_id=poll.pk))
         ).values(
-        'title',
-        'votes_count'
+            'title',
+            'votes_count'
         )
-
-    return render(
-        request,
-        "votes/poll_detail.html",
-        {
-            "poll": poll,
-            "choices_data": choices_data,
-        },
-        status=200,
-    )
+        return self.get_mixin_context(context, title=poll.question, choices_data=choices_data)
 
 
-def poll_form(request, poll_id=None):
-    poll = None
-    if poll_id is not None:
-        poll = get_object_or_404(Poll, pk=poll_id)
+class PollCreateView(DataMixin, CreateView):
+    model = Poll
+    form_class = PollForm
+    template_name = 'object_form.html'
+    title_page = 'Создать голосование'
+    extra_context = {'cancel_url': reverse_lazy('votes:poll_list')}
 
-    if request.method == 'POST':
-        form = PollForm(request.POST, instance=poll)
-        if form.is_valid():
-            poll = form.save()
-            return redirect('votes:poll_detail', poll_id=poll.pk)
-    else:
-        form = PollForm(instance=poll)
+    def get_success_url(self):
+        return reverse('votes:poll_detail', args=[self.object.pk])
 
-    return render(request, 'object_form.html', {
-        'form': form,
-        'title': 'Редактировать голосование' if poll else 'Создать голосование',
-        'cancel_url': (
-            reverse('votes:poll_detail', args=[poll.pk])
-            if poll else reverse('votes:poll_list')
-        ),
-    })
 
+class PollUpdateView(DataMixin, UpdateView):
+    model = Poll
+    form_class = PollForm
+    template_name = 'object_form.html'
+    pk_url_kwarg = 'poll_id'
+    title_page = 'Редактировать голосование'
+
+    def get_context_data(self, **kwargs):
+        context = super().get_context_data(**kwargs)
+        context['cancel_url'] = self.get_success_url()
+        return context
+
+    def get_success_url(self):
+        return reverse('votes:poll_detail', args=[self.object.pk])
 
 
 def poll_finish(request, poll_id):
