@@ -1,0 +1,24 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="card mt-4">
+    <div class="card-body">
+      <h1 class="card-title">{{ title }}</h1>
+      {% if description %}<p>{{ description }}</p>{% endif %}
+      {% if form %}
+        <form method="post">
+          {% csrf_token %}
+          {% include 'includes/form_fields.html' with field_columns='row-cols-1' %}
+          {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+          <button type="submit" class="btn btn-primary">{{ submit_label }}</button>
+        </form>
+      {% else %}
+        <p>Ссылка для восстановления пароля недействительна или уже использована.</p>
+        <a href="{% url 'user:password_reset' %}" class="btn btn-primary">Запросить новую ссылку</a>
+      {% endif %}
+      {% if link_name %}
+        <a href="{% url link_name %}" class="d-inline-block mt-3">{{ link_label }}</a>
+      {% endif %}
+    </div>
+  </div>
+{% endblock %}

@@ -5,9 +5,7 @@ import django
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "voting_system.settings")
 django.setup()
 
-import random
 from django.db import transaction
-from django.utils import timezone
 from user.models import User
 from candidates.models import Category, Candidate
 from votes.models import Poll, Vote
@@ -121,42 +119,43 @@ POLLS = [
 
 @transaction.atomic
 def populate():
-    # Очистка (осторожно на проде!)
-    Vote.objects.all().delete()
-    Poll.objects.all().delete()
-    Candidate.objects.all().delete()
-    Category.objects.all().delete()
-    User.objects.all().delete()
-
     # Пользователи
     users = []
     for username, name, surname in USERS:
-        users.append(User.objects.create(username=username, name=name, surname=surname))
-    print(f"Создано пользователей: {len(users)}")
+        user, created = User.objects.get_or_create(
+            username=username, defaults={'first_name': name, 'last_name': surname},
+        )
+        if created:
+            user.set_unusable_password()
+            user.save(update_fields=['password'])
+        if not user.has_usable_password():
+            users.append(user)
 
     # Категории
     categories = {}
     for title, slug in CATEGORIES:
-        categories[slug] = Category.objects.create(title=title, slug=slug)
-    print(f"Создано категорий: {len(categories)}")
+        categories[slug], _ = Category.objects.get_or_create(slug=slug, defaults={'title': title})
 
     # Кандидаты
     candidates = {}
     for title, director, year, cat_slugs, desc in CANDIDATES:
-        c = Candidate.objects.create(
-            title=title, director=director, year=year, description=desc
-        )
-        c.category.set([categories[s] for s in cat_slugs])
-        candidates[title] = c
-    print(f"Создано кандидатов: {len(candidates)}")
+        candidate = Candidate.objects.filter(title=title, director=director, year=year).first()
+        if candidate is None:
+            candidate = Candidate.objects.create(title=title, director=director, year=year, description=desc)
+            candidate.category.set([categories[s] for s in cat_slugs])
+        candidates[title] = candidate
+    print(f"Фильмов в исходном каталоге: {len(candidates)}")
 
     # Опросы
     polls = []
     for p in POLLS:
+        if Poll.objects.filter(question=p["question"]).exists():
+            continue
         poll = Poll.objects.create(
             question=p["question"],
             description=p["description"],
             status=p["status"],
+            author=random.choice(users) if users else None,
         )
         poll.choices.set([candidates[t] for t in p["candidates"]])
         polls.append(poll)
@@ -165,6 +164,8 @@ def populate():
     # Голоса — каждый пользователь голосует в случайном подмножестве опросов
     total_votes = 0
     for user in users:
+        if not polls:
+            break
         # 1–4 опроса на пользователя
         for poll in random.sample(polls, k=random.randint(1, min(4, len(polls)))):
             choices = list(poll.choices.all())

@@ -11,3 +11,13 @@ class DataMixin:
             context['title'] = self.title_page
         context.update(kwargs)
         return context
+
+
+def show_debug_toolbar(request):
+    from debug_toolbar.middleware import show_toolbar
+
+    return (
+        show_toolbar(request)
+        and request.method == 'GET'
+        and not request.path_info.startswith(('/admin/', '/users/'))
+    )

@@ -1,4 +1,5 @@
 from django import forms
+from candidates.models import Candidate
 from .models import Poll
 
 
@@ -60,6 +61,7 @@ class PollForm(forms.ModelForm):
             'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
             'choices': forms.CheckboxSelectMultiple(attrs={
                 'class': 'form-check-input rounded-circle',
+                'data-min-choices': '2',
             }),
         }
         help_texts = {
@@ -68,14 +70,8 @@ class PollForm(forms.ModelForm):
 
     def clean_choices(self):
         choices = self.cleaned_data['choices']
-        if len(choices) < 2 and (self.instance.pk is None or 'choices' in self.changed_data):
+        if len(choices) < 2:
             raise forms.ValidationError('Выберите минимум два фильма.')
-        if self.instance.pk:
-            removed_votes = self.instance.votes.filter(
-                choice__polls=self.instance,
-            ).exclude(choice__in=choices)
-            if removed_votes.exists():
-                raise forms.ValidationError('Нельзя убрать фильм, за который уже проголосовали.')
         return choices
 
     def clean(self):
@@ -89,3 +85,25 @@ class PollForm(forms.ModelForm):
             if polls.exists():
                 raise forms.ValidationError('Голосование с таким вопросом уже активно.')
         return cleaned_data
+
+
+class PollDescriptionForm(forms.ModelForm):
+    class Meta:
+        model = Poll
+        fields = ('description',)
+        widgets = {
+            'description': forms.Textarea(attrs={'class': 'form-control', 'rows': 4}),
+        }
+
+
+class VoteForm(forms.Form):
+    choice = forms.ModelChoiceField(
+        queryset=Candidate.objects.none(),
+        label='Ваш выбор',
+        widget=forms.Select(attrs={'class': 'form-select'}),
+        error_messages={'invalid_choice': 'Выберите фильм из этого голосования.'},
+    )
+
+    def __init__(self, poll, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields['choice'].queryset = poll.choices.order_by('title', 'id')

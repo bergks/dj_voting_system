@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load static %}
 
 {% block content %}
   <div class="card mt-4">
@@ -12,4 +13,7 @@
       </form>
     </div>
   </div>
+  {% if form.choices %}
+    <script src="{% static 'js/poll_form.js' %}" defer></script>
+  {% endif %}
 {% endblock %}

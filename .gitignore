@@ -28,6 +28,7 @@ venv.bak/
 *.pdb
 db.sqlite3
 /media/
+/sent_emails/
 
 # ===== Кеш =====
 .cache/

@@ -1,0 +1,25 @@
+{% extends 'base.html' %}
+
+{% block content %}
+  <div class="card mt-4">
+    <div class="card-body">
+      <h1 class="card-title">{{ title }}</h1>
+      <dl>
+        <dt>Логин</dt>
+        <dd>{{ user.username }}</dd>
+        <dt>Отображаемое имя</dt>
+        <dd>{{ navigation_name }}</dd>
+        <dt>Электронная почта</dt>
+        <dd>{{ user.email|default:"Не указана" }}</dd>
+      </dl>
+      <a href="{% url 'user:profile_edit' %}" class="btn btn-primary">Редактировать профиль</a>
+      <a href="{% url 'user:password_change' %}" class="btn btn-outline-secondary">Сменить пароль</a>
+    </div>
+  </div>
+
+  <h2 class="mt-4">Мои голосования</h2>
+  {% include 'includes/poll_items.html' with polls=my_polls empty_message='Вы ещё не создали ни одного голосования.' %}
+
+  <h2 class="mt-4">Моё участие</h2>
+  {% include 'includes/poll_items.html' with polls=participated_polls empty_message='Вы ещё не участвовали в голосованиях.' %}
+{% endblock %}

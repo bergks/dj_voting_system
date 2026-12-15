@@ -23,13 +23,14 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('', include('pages.urls')),
     path('votes/', include('votes.urls')),
-    path('candidates/', include('candidates.urls'))
+    path('candidates/', include('candidates.urls')),
+    path('users/', include('user.urls')),
 ]
 
 if settings.DEBUG:
-    import debug_toolbar
-    # Добавить к списку urlpatterns список адресов из приложения debug_toolbar:
-    urlpatterns += (path('__debug__/', include(debug_toolbar.urls)),)
+    from debug_toolbar.toolbar import debug_toolbar_urls
+
+    urlpatterns += debug_toolbar_urls()
     urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 
 handler404 = "pages.views.page_not_found"

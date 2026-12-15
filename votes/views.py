@@ -1,10 +1,17 @@
-from django.db.models import Count, F, Q
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.mixins import LoginRequiredMixin
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.db.models import Count, Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse, reverse_lazy
+from django.utils.decorators import method_decorator
+from django.views.decorators.http import require_POST, require_http_methods
 from django.views.generic import CreateView, DetailView, ListView, UpdateView
 from voting_system.utils import DataMixin
-from .forms import STATUS_MAP, PollFilterForm, PollForm
+from .forms import STATUS_MAP, PollDescriptionForm, PollFilterForm, PollForm, VoteForm
 from .models import Vote, Poll
 
 
@@ -43,6 +50,7 @@ class PollDetailView(DataMixin, DetailView):
     template_name = 'votes/poll_detail.html'
     context_object_name = 'poll'
     pk_url_kwarg = 'poll_id'
+    queryset = Poll.objects.select_related('author')
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -50,29 +58,55 @@ class PollDetailView(DataMixin, DetailView):
         choices_data = poll.choices.annotate(
             votes_count=Count('votes', filter=Q(votes__poll_id=poll.pk))
         ).values(
+            'id',
             'title',
             'votes_count'
-        )
+        ).order_by('title', 'id')
+        user = self.request.user
+        has_voted = user.is_authenticated and poll.votes.filter(user=user).exists()
+        context['has_voted'] = has_voted
+        context['is_author'] = user.is_authenticated and poll.author_id == user.pk
+        context['removed_choices_votes'] = poll.votes.filter(choice__isnull=True).count()
+        if user.is_authenticated and not has_voted and poll.status == Poll.PollStatus.ACTIVE:
+            context['vote_form'] = VoteForm(poll)
         return self.get_mixin_context(context, title=poll.question, choices_data=choices_data)
 
 
-class PollCreateView(DataMixin, CreateView):
+@method_decorator(transaction.atomic, name='post')
+class PollCreateView(LoginRequiredMixin, DataMixin, CreateView):
     model = Poll
     form_class = PollForm
     template_name = 'object_form.html'
     title_page = 'Создать голосование'
     extra_context = {'cancel_url': reverse_lazy('votes:poll_list')}
 
+    def form_valid(self, form):
+        form.instance.author = self.request.user
+        messages.success(self.request, 'Голосование создано.')
+        return super().form_valid(form)
+
     def get_success_url(self):
         return reverse('votes:poll_detail', args=[self.object.pk])
 
 
-class PollUpdateView(DataMixin, UpdateView):
+class PollUpdateView(LoginRequiredMixin, DataMixin, UpdateView):
     model = Poll
-    form_class = PollForm
+    form_class = PollDescriptionForm
     template_name = 'object_form.html'
     pk_url_kwarg = 'poll_id'
     title_page = 'Редактировать голосование'
+
+    def get_queryset(self):
+        return super().get_queryset().filter(author=self.request.user)
+
+    def form_valid(self, form):
+        updated = self.get_queryset().filter(pk=self.object.pk).update(
+            description=form.cleaned_data['description'],
+        )
+        if not updated:
+            raise Http404
+        messages.success(self.request, 'Описание сохранено.')
+        return redirect(self.get_success_url())
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -83,20 +117,53 @@ class PollUpdateView(DataMixin, UpdateView):
         return reverse('votes:poll_detail', args=[self.object.pk])
 
 
-def poll_finish(request, poll_id):
-    updated = Poll.objects.filter(
-        pk=poll_id,
-        status=Poll.PollStatus.ACTIVE,
-    ).update(status=Poll.PollStatus.FINISHED)
-    if not updated:
-        raise Http404
+@login_required
+@require_POST
+def poll_vote(request, poll_id):
+    with transaction.atomic():
+        poll = get_object_or_404(Poll, pk=poll_id)
+        form = VoteForm(poll, request.POST)
+        if poll.status != Poll.PollStatus.ACTIVE:
+            messages.error(request, 'Голосование завершено.')
+        elif form.is_valid():
+            _, created = Vote.objects.get_or_create(
+                poll=poll,
+                user=request.user,
+                defaults={'choice': form.cleaned_data['choice']},
+            )
+            if created:
+                messages.success(request, 'Ваш голос принят.')
+            else:
+                messages.error(request, 'Вы уже проголосовали.')
+        else:
+            for error in form.errors['choice']:
+                messages.error(request, error)
     return redirect('votes:poll_detail', poll_id=poll_id)
 
 
+@login_required
+@require_POST
+def poll_finish(request, poll_id):
+    poll = get_object_or_404(Poll, pk=poll_id, author=request.user)
+    updated = Poll.objects.filter(
+        pk=poll.pk,
+        author=request.user,
+        status=Poll.PollStatus.ACTIVE,
+    ).update(status=Poll.PollStatus.FINISHED)
+    if updated:
+        messages.success(request, 'Голосование завершено.')
+    return redirect('votes:poll_detail', poll_id=poll_id)
+
+
+@login_required
+@require_http_methods(['GET', 'HEAD', 'POST'])
 def poll_delete(request, poll_id):
     poll = get_object_or_404(Poll, pk=poll_id)
+    if not poll.can_delete(request.user):
+        raise PermissionDenied
     if request.method == 'POST':
         poll.delete()
+        messages.success(request, 'Голосование удалено.')
         return redirect('votes:poll_list')
 
     return render(request, 'confirm_delete.html', {
@@ -122,24 +189,12 @@ def statistics(request):
         .order_by("votes_count")
     )
 
-    recent_votes = (
-        Vote.objects
-        .annotate(
-            username=F("user__username"),
-            question=F("poll__question"),
-            title=F("choice__title"),
-        )
-        .values("username", "question", "title", "created_at")
-        .order_by("-created_at")[:5]
-    )
-
     return render(request, "votes/statistics.html", {
         "total_polls": total_polls,
         "total_votes": total_votes,
         'active': status_polls['active'],
         'finish': status_polls['finished'],
         "stats": stats,
-        "recent_votes": recent_votes,
         }
     )
 
